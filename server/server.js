@@ -4,6 +4,7 @@ import cors from 'cors'
 import "dotenv/config"
 import { errorHandler } from './data/assets.js';
 import { connectDB } from './config/db.js';
+import authRouter from './routes/auth.route.js';
 
 const app = express();
 
@@ -18,6 +19,8 @@ app.use(cookieParser())
 
 // creating request 
 app.get("/" ,(req , res)=> res.send("server is live"))
+
+app.use("/api/auth" , authRouter)
 
 // handle global error 
 app.use(errorHandler)
