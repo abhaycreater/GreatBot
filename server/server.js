@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import "dotenv/config"
 import { errorHandler } from './data/assets.js';
+import { connectDB } from './config/db.js';
 
 const app = express();
 
@@ -20,6 +21,9 @@ app.get("/" ,(req , res)=> res.send("server is live"))
 
 // handle global error 
 app.use(errorHandler)
+
+// connect mongoDB to server
+connectDB()
 
 // creating server
 const port = process.env.PORT || 3000;
