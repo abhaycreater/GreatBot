@@ -1,0 +1,29 @@
+import express from 'express'
+import cookieParser from 'cookie-parser'
+import cors from 'cors'
+import "dotenv/config"
+import { errorHandler } from './data/assets.js';
+
+const app = express();
+
+// creating middleware
+app.use(express.json())
+app.use(cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true
+}))
+app.use(cookieParser())
+
+
+// creating request 
+app.get("/" ,(req , res)=> res.send("server is live"))
+
+// handle global error 
+app.use(errorHandler)
+
+// creating server
+const port = process.env.PORT || 3000;
+
+app.listen(port , ()=>{
+    console.log(`server running at http://localhost:${port}`)
+})
