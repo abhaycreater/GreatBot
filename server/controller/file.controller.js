@@ -1,5 +1,5 @@
-import { FileRecord } from "../models/Filerecord.models";
-import { deletePrivetFile, readPrivateFile } from "../services/storageServices";
+import { FileRecord } from "../models/Filerecord.models.js";
+import { deletePrivetFile, readPrivateFile } from "../services/storageServices.js";
 
 // List all files and reports for the current user
 export async function listFiles(req, res){

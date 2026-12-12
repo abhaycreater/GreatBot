@@ -1,5 +1,5 @@
-import { Bot } from "../models/Bot.models";
-import { ChatSession } from "../models/ChatSession.models";
+import { Bot } from "../models/Bot.models.js";
+import { ChatSession } from "../models/ChatSession.models.js";
 
 // List all bots belonging to the current user
 export async function listBots(req, res){
@@ -25,7 +25,7 @@ export async function createBot(req, res){
 // delete the bot and hes chat history
 export async function deleteBot(req, res){
     await ChatSession.deleteMany({botId: req.params.id , usesrId: req.user._id})
-    
+
     const deleted = await Bot.findOneAndDelete({_id: req.params._id , userId: req.user._id});
     if(!deleted) return res.status(404).json({error: "bot not found"});
     

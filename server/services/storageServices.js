@@ -1,7 +1,7 @@
 // read binary file contennt from MongoDb (data is excluded by drfault via select: false)
 
-import { sanitizeFilenameWithExtension } from "../data/assets";
-import { FileRecord } from "../models/Filerecord.models"
+import { sanitizeFilenameWithExtension } from "../data/assets.js";
+import { FileRecord } from "../models/Filerecord.models.js"
 
 export async function readPrivateFile(fileRecord){
     if(!fileRecord) throw new Error("File record is required.")
