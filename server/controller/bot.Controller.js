@@ -16,14 +16,18 @@ export async function getBot(req, res){
 
 // create a new bot with given setting
 export async function createBot(req, res){
-    const bot = await Bot.create({userId: req.user._id , ...req.body});
+
+    const {userId , ...body} = req.body;
+    const bot = await Bot.create({userId: req.user._id , body});
     res.json({bot})
 }
 
 // delete the bot and hes chat history
 export async function deleteBot(req, res){
+    await ChatSession.deleteMany({botId: req.params.id , usesrId: req.user._id})
+    
     const deleted = await Bot.findOneAndDelete({_id: req.params._id , userId: req.user._id});
     if(!deleted) return res.status(404).json({error: "bot not found"});
-    await ChatSession.deleteMany({botId: req.params.id , usesrId: req.user._id})
+    
     res.json({ok: true})
 }
