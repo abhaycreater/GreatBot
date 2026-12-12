@@ -14,7 +14,7 @@ const chatMessageSchema = new mongoose.Schema({
             fileId:{type: mongoose.Types.ObjectId , ref:"FileRecord" , name:String, size: Number}
         }],
         default:[]
-    }, timestamps:{type: Date , default: Date.now}
+    }, timestamps:{type: Date , default: Date.now} 
 },{_id: true})
 
 const chatSessionSchema = new mongoose.Schema({

@@ -7,7 +7,7 @@ export async function signup(req, res) {
   const { email, name, password } = req.body;
 
   if (await User.exists({ email })) {
-    return res
+    return res 
       .status(409)
       .json({ error: "An account with this email already exiest." });
   }

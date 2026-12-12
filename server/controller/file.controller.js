@@ -1,11 +1,12 @@
+import { buildContentDisposition } from "../data/assets.js";
 import { FileRecord } from "../models/Filerecord.models.js";
-import { deletePrivetFile, readPrivateFile } from "../services/storageServices.js";
+import { deletePrivateFile, readPrivateFile } from "../services/storageServices.js";
 
 // List all files and reports for the current user
 export async function listFiles(req, res){
     const filter = {userId: req.user._id};
     if(req.query?.format && req.query.format !== "all") filter.foemat = String(req.query.format).toLowerCase();
-
+ 
     const files = await FileRecord.find(filter).select("-data").sort({createdAt: -1}).limit(200).populate("taskId" , "title").populate("botId" , "name").lean();
 
     res.json({files})
@@ -32,6 +33,6 @@ export async function downloadFile(req, res){
 export async function deleteFile(req, res){
     const fileRecord = await FileRecord.findOne({_id:req.params.id , userId: req.user._id});
     if(!fileRecord) return res.status(404).json({error: "File not found."});
-    await deletePrivetFile(fileRecord)
+    await deletePrivateFile(fileRecord)
     res.json({ok: true})
 }

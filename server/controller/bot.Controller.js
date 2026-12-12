@@ -12,13 +12,13 @@ export async function getBot(req, res){
 
     if(!bot) return res.status(404).json({error: "Bot not found"});
     res.json({bot})
-}
+} 
 
 // create a new bot with given setting
 export async function createBot(req, res){
 
     const {userId , ...body} = req.body;
-    const bot = await Bot.create({userId: req.user._id , body});
+    const bot = await Bot.create({userId: req.user._id , ...body});
     res.json({bot})
 }
 

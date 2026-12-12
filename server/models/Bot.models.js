@@ -30,7 +30,7 @@ const botSchema = new mongoose.Schema({
     },
     enableTools:{
         webSearch:{type: Boolean , default: true},
-        browserAutomation:{type: Boolean , default: false},
+        browserAutomation:{type: Boolean , default: false}, 
         apirequests:{type: Boolean , default: false},
         reportGeneration:{type: Boolean , default: true},
         imageGeneration:{type: Boolean , default: false}

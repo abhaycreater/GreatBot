@@ -9,7 +9,7 @@ export async function requireAuth(req, res, next) {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECERET_KEY);
-    const user = await User.findById(decoded.userId)
+    const user = await User.findById(decoded.userId) 
       .select("-passwordHash")
       .lean();
 

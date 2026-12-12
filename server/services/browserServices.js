@@ -7,7 +7,7 @@ function getBrowserbaseClient(){
     const apikey = process.env.BROWSERBASE_API_KEY;
     if(!apikey) throw new Error("BROWSERBASE_API_KEY is not configured in server environment variable")
     return {apikey , bb:new Browserbase({apikey})}
-}
+}  
 
 // run a live search via browserbase's search api
 

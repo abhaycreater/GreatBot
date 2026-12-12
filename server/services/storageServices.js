@@ -33,11 +33,11 @@ export async function deletePrivateFile(fileRecord) {
     await FileRecord.deleteOne({
         _id: fileRecord._id
     });
-}
+} 
 
 
 // Store uploaded or bot-generated file buffer in MongoDB
-
+ 
 export async function savePrivateFile({
     userId,
     taskId = null,

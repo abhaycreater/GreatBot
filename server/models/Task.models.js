@@ -38,7 +38,7 @@ const taskSchema = new mongoose.Schema({
     completedAt:{type: Date , default: null},
     durationMs:{type: Number , default: 0},
 },{timestamps:true})
-
+ 
 taskSchema.index({userId: 1 , createdAt: -1});
 taskSchema.index({userId: 1 ,status: 1 ,  createdAt: -1});
 taskSchema.index({userId: 1 , updatedAt: -1});
