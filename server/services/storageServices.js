@@ -1,37 +1,66 @@
-// read binary file contennt from MongoDb (data is excluded by drfault via select: false)
 
-import { sanitizeFilenameWithExtension } from "../data/assets.js";
-import { FileRecord } from "../models/Filerecord.models.js"
+import { sanitizeFilenameWithExtension, getMimeType } from "../data/assets.js";
+import { FileRecord } from "../models/Filerecord.models.js";
 
-export async function readPrivateFile(fileRecord){
-    if(!fileRecord) throw new Error("File record is required.")
-    if(fileRecord.data && Buffer.inBuffer(fileRecord.data)){
+// Read binary file content from MongoDB
+// Data is excluded by default using select: false
+
+export async function readPrivateFile(fileRecord) {
+    if (!fileRecord) {
+        throw new Error("File record is required.");
+    }
+
+    if (fileRecord.data && Buffer.isBuffer(fileRecord.data)) {
         return fileRecord.data;
     }
 
-    const doc = await FileRecord.findbyId(fileRecord._id).select("+data");
-    if(!doc?.data) throw new Error("File content not found in detebase.")
-        return doc.data;
-}
+    const doc = await FileRecord.findById(fileRecord._id)
+        .select("+data");
 
-
-// Delete a file record from MongoDb
-export async  function deletePrivetFile(fileRecord){
-    if(!fileRecord?._id) return;
-    await FileRecord.deleteOne({_id : fileRecord._id})
-}
-
-// store and upload or bot-generate file buffer directly in MongoDB
-
-export async function savePrivateFile({userId , taskId =null , botId = null , originalName, buffer , mimeType , format}){
-    if(!buffer || !buffer.isBuffer(buffer)){
-        throw new Error("A valid file buffer is required.")
+    if (!doc?.data) {
+        throw new Error("File content not found in database.");
     }
 
-    const {safeName , format:resolvedFormat} = sanitizeFilenameWithExtension(originalName , format || "txt");
+    return doc.data;
+}
+
+
+// Delete a file record from MongoDB
+
+export async function deletePrivateFile(fileRecord) {
+    if (!fileRecord?._id) return;
+
+    await FileRecord.deleteOne({
+        _id: fileRecord._id
+    });
+}
+
+
+// Store uploaded or bot-generated file buffer in MongoDB
+
+export async function savePrivateFile({
+    userId,
+    taskId = null,
+    botId = null,
+    originalName,
+    buffer,
+    mimeType,
+    format
+}) {
+    if (!Buffer.isBuffer(buffer)) {
+        throw new Error("A valid file buffer is required.");
+    }
+
+    const {
+        safeName,
+        format: resolvedFormat
+    } = sanitizeFilenameWithExtension(
+        originalName,
+        format || "txt"
+    );
 
     return FileRecord.create({
-        userId, 
+        userId,
         taskId,
         botId,
         originalName: safeName,
@@ -39,5 +68,5 @@ export async function savePrivateFile({userId , taskId =null , botId = null , or
         format: resolvedFormat,
         size: buffer.length,
         data: buffer
-    })
+    });
 }
