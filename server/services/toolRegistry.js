@@ -5,7 +5,8 @@ import { browserExtractText, browserNavigate, createBrowserSession, performBrows
 import {tool , generateImage} from 'ai'
 import { getImageModel } from "../config/aiProvider.js";
 import {z} from 'zod'
-
+import dns from 'node:dns/promises'
+import net from 'node:net'
 
 
 
@@ -51,7 +52,40 @@ function runBrowserTool(ctx, action, fn) {
     return next;
 }
 
+const blocked = new net.BlockList();
+for (const [net_, prefix] of [
+    ["10.0.0.0", 8],
+    ["127.0.0.0", 8],
+    ["169.254.0.0", 16],
+    ["172.16.0.0", 12],
+    ["192.168.0.0", 16],
+    ["0.0.0.0", 8],
+    ["100.64.0.0", 10]
+]) {
+    blocked.addSubnet(net_, prefix, "ipv4");
+}
+blocked.addSubnet("::1", 128, "ipv6");
+blocked.addSubnet("fc00::", 7, "ipv6");
+blocked.addSubnet("fe80", 10, "ipv6");
 
+async function assertPublicHost(hostname) {
+    const host = hostname.replace(/^\[|\]$/g, "");
+
+    const addrs = net.isIP(host)
+        ? [{ address: host }]
+        : await dns.lookup(host, { all: true });
+
+    for (const { address } of addrs) {
+        if (
+            blocked.check(
+                address,
+                net.isIPv6(address) ? "ipv6" : "ipv4"
+            )
+        ) {
+            throw new Error("Access to internal address is blocked.");
+        }
+    }
+}
 
 
 const TOOL_TIMEOUT_MS = 20000;
@@ -65,6 +99,8 @@ async function executeHttpRequest(args, ctx) {
 
     // Validate URL
     const targetUrl = new URL(validateUrl(args.url));
+
+    await assertPublicHost(targetUrl.hostname)
 
     // Add query parameters
     if (args.queryParams && typeof args.queryParams === "object") {

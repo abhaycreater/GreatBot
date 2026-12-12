@@ -7,6 +7,7 @@ import { connectDB } from './config/db.js';
 import authRouter from './routes/auth.route.js';
 import botRouter from './routes/bot.routes.js';
 import fileRouter from './routes/file.routes.js';
+import taskRouter from './routes/tasks.routes.js';
 
 const app = express();
 
@@ -27,6 +28,8 @@ app.use("/api/auth" , authRouter)
 app.use("/api/bots" , botRouter)
 
 app.use("/api/files" , fileRouter)
+
+app.use("/api/tasks" , taskRouter)
 
 // handle global error 
 app.use(errorHandler)
