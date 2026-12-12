@@ -13,7 +13,7 @@ export const connectDB = async()=>{
             console.log("MongoDB connected")
         })
         await mongoose.connect(mongodbUri)
-    } catch (error) {
+    } catch (error) { 
         console.error("Failed to connect to mongoDB:" , error?.message || error);
 
         process.exit(1)

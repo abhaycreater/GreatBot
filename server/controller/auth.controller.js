@@ -1,13 +1,13 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { User } from "../models/user.models";
+import { User } from "../models/user.models.js";
 
 // register a new user and return an auth token
 export async function signup(req, res) {
   const { email, name, password } = req.body;
 
   if (await User.exists({ email })) {
-    return res
+    return res 
       .status(409)
       .json({ error: "An account with this email already exiest." });
   }
