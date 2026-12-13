@@ -8,7 +8,7 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: "Authentication required" });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECERET_KEY);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
     const user = await User.findById(decoded.userId) 
       .select("-passwordHash")
       .lean();

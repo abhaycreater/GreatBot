@@ -13,7 +13,7 @@ import {
     withTaskController
 } from "../data/assets.js";
 
-import { buildBotTools } from "./toolServices.js";
+import { buildBotTools } from  "./toolRegistry.js";
 
 import { Bot } from "../models/Bot.models.js";
 import { Task } from "../models/Task.models.js";
