@@ -1,17 +1,31 @@
-import { buildRequestBody, formatReportContent, sanitizeHttpHeaders, validateUrl, truncateText ,  } from "../data/assets.js";
-import axios from 'axios'
+
+import {
+    buildRequestBody,
+    formatReportContent,
+    sanitizeHttpHeaders,
+    validateUrl,
+    truncateText,
+} from "../data/assets.js";
+
+import axios from "axios";
 import { savePrivateFile } from "./storageServices.js";
-import { browserExtractText, browserNavigate, createBrowserSession, performBrowserSearch } from "./browserServices.js";
-import {tool , generateImage} from 'ai'
+import {
+    browserExtractText,
+    browserNavigate,
+    createBrowserSession,
+    performBrowserSearch,
+} from "./browserServices.js";
+
+import { tool, generateImage } from "ai";
 import { getImageModel } from "../config/aiProvider.js";
-import {z} from 'zod'
-import dns from 'node:dns/promises'
-import net from 'node:net'
+import { z } from "zod";
+import dns from "node:dns/promises";
+import net from "node:net";
 
+// ========================================
+// 1. Browser Tool Queue
+// ========================================
 
-
-
-// Run browser action in series
 function runBrowserTool(ctx, action, fn) {
     const run = async () => {
         try {
@@ -39,7 +53,7 @@ function runBrowserTool(ctx, action, fn) {
 
         } catch (error) {
             return {
-                error: error.message || "Browser tool failed"
+                error: error.message || "Browser tool failed",
             };
         }
     };
@@ -52,7 +66,12 @@ function runBrowserTool(ctx, action, fn) {
     return next;
 }
 
+// ========================================
+// 2. Block Private IP Addresses
+// ========================================
+
 const blocked = new net.BlockList();
+
 for (const [net_, prefix] of [
     ["10.0.0.0", 8],
     ["127.0.0.0", 8],
@@ -60,13 +79,18 @@ for (const [net_, prefix] of [
     ["172.16.0.0", 12],
     ["192.168.0.0", 16],
     ["0.0.0.0", 8],
-    ["100.64.0.0", 10]
+    ["100.64.0.0", 10],
 ]) {
     blocked.addSubnet(net_, prefix, "ipv4");
 }
+
 blocked.addSubnet("::1", 128, "ipv6");
 blocked.addSubnet("fc00::", 7, "ipv6");
-blocked.addSubnet("fe80", 10, "ipv6");
+blocked.addSubnet("fe80::", 10, "ipv6");
+
+// ========================================
+// 3. Validate Public Host
+// ========================================
 
 async function assertPublicHost(hostname) {
     const host = hostname.replace(/^\[|\]$/g, "");
@@ -75,6 +99,10 @@ async function assertPublicHost(hostname) {
         ? [{ address: host }]
         : await dns.lookup(host, { all: true });
 
+    if (!addrs.length) {
+        throw new Error("Unable to resolve hostname.");
+    }
+
     for (const { address } of addrs) {
         if (
             blocked.check(
@@ -82,13 +110,22 @@ async function assertPublicHost(hostname) {
                 net.isIPv6(address) ? "ipv6" : "ipv4"
             )
         ) {
-            throw new Error("Access to internal address is blocked.");
+            throw new Error(
+                "Access to internal address is blocked."
+            );
         }
     }
 }
 
+// ========================================
+// 4. HTTP Request Timeout
+// ========================================
 
 const TOOL_TIMEOUT_MS = 20000;
+
+// ========================================
+// 5. Execute HTTP Request
+// ========================================
 
 async function executeHttpRequest(args, ctx) {
     const method = String(args?.method || "GET").toUpperCase();
@@ -100,7 +137,8 @@ async function executeHttpRequest(args, ctx) {
     // Validate URL
     const targetUrl = new URL(validateUrl(args.url));
 
-    await assertPublicHost(targetUrl.hostname)
+    // Check whether the host is public
+    await assertPublicHost(targetUrl.hostname);
 
     // Add query parameters
     if (args.queryParams && typeof args.queryParams === "object") {
@@ -129,7 +167,9 @@ async function executeHttpRequest(args, ctx) {
     if (ctx.signal?.aborted) {
         controller.abort();
     } else {
-        ctx.signal?.addEventListener("abort", abortHandler, { once: true });
+        ctx.signal?.addEventListener("abort", abortHandler, {
+            once: true,
+        });
     }
 
     try {
@@ -139,14 +179,19 @@ async function executeHttpRequest(args, ctx) {
             headers,
             data: bodyStr,
 
+            // Prevent automatic redirects
             maxRedirects: 0,
+
+            // Return all HTTP status codes
             validateStatus: () => true,
 
             responseType: "text",
             transformResponse: [(data) => data],
 
+            // Abort support
             signal: controller.signal,
 
+            // Maximum response size
             maxContentLength: 5 * 1024 * 1024,
         });
 
@@ -166,55 +211,9 @@ async function executeHttpRequest(args, ctx) {
     }
 }
 
-
-// valied URL
-const targetUrl = new URL(validateUrl(args.url));
-if(args.queryParams && typeof args.queryParams === "object"){
-    for(const [k , v] of Object.entries(args.queryParams)){
-        if(v !== undefined && v !== null){
-            targetUrl.searchParams.set(String(k) , String(v))
-        }
-    }
-}
-
-// strip sensitive headers
-const headers = sanitizeHttpHeaders(args.headers);
-
-const bodyStr = buildRequestBody(method , args.body , headers)
-
-// execute fetch with both tool timeout and parent task abort single
-const controller = new AbortController();
-const timeoutId = setTimeout(()=> controller.abort() , TOOL_TIMEOUT_MS);
-const abortHandler = ()=> controller.abort();
-ctx.single?.addEventListener('abort'  ,abortHandler , {once: true})
-
-try{
-    const response = await axios({
-        method ,
-        url: targetUrl.toString(),
-        headers,
-        data:bodyStr,
-        maxRedirect:0,
-        validateStatus: ()=> true,
-        responseType: "text",
-        transformResponse: [(d)=> d],
-        single: controller.single
-    })
-
-    const data = truncateText(response.data , 12000)
-    return{
-        status : response.status,
-        statusText : response.statusText,
-        url: targetUrl.toString(),
-        data
-    }
-}finally{
-    clearTimeout(timeoutId);
-    ctx.single?.removeEventListener("abort" , abortHandler)
-}
-
-
-
+// ========================================
+// 6. Generate Image
+// ========================================
 
 async function executeGenerateImage(
     { prompt, filename, aspectRatio },
@@ -254,7 +253,9 @@ async function executeGenerateImage(
     return fileRef;
 }
 
-
+// ========================================
+// 7. Generate Report
+// ========================================
 
 export async function executeGenerateReport(
     { filename, format, content },
@@ -290,11 +291,18 @@ export async function executeGenerateReport(
     return fileRef;
 }
 
+// ========================================
+// 8. Build Bot Tools
+// ========================================
+
 export function buildBotTools(ctx) {
     const tools = {};
     const enabled = ctx.bot?.enabledTools || {};
 
+    // ------------------------------------
     // 1. Web Search
+    // ------------------------------------
+
     if (enabled.webSearch) {
         const curYear = new Date().getFullYear();
 
@@ -309,26 +317,30 @@ export function buildBotTools(ctx) {
                     .min(1)
                     .max(10)
                     .default(5)
-                    .describe("Number of results to return (1-10).")
+                    .describe("Number of results to return (1-10)."),
             }),
 
             execute: async ({ query, maxResults }) => {
                 return performBrowserSearch({
                     query,
-                    maxResult: maxResults
+                    maxResult: maxResults,
                 });
-            }
+            },
         });
     }
 
+    // ------------------------------------
     // 2. Browser Automation
+    // ------------------------------------
+
     if (enabled.browserAutomation) {
 
+        // Browser Navigate
         tools.browser_navigate = tool({
             description: "Open a website using Browserbase cloud browser and return its title, text, and discovered links.",
 
             inputSchema: z.object({
-                url: z.string().describe("Full HTTP or HTTPS URL.")
+                url: z.string().describe("Full HTTP or HTTPS URL."),
             }),
 
             execute: ({ url }) =>
@@ -336,9 +348,10 @@ export function buildBotTools(ctx) {
                     ctx,
                     "navigate",
                     (s) => browserNavigate(s, url)
-                )
+                ),
         });
 
+        // Browser Extract Text
         tools.browser_extract_text = tool({
             description: "Extract readable text and links from the currently open browser page.",
 
@@ -355,14 +368,17 @@ export function buildBotTools(ctx) {
                             ...res,
                             collectedUrls: (res.links || []).map(
                                 (l) => l.href
-                            )
+                            ),
                         };
                     }
-                )
+                ),
         });
     }
 
+    // ------------------------------------
     // 3. HTTP API Requests
+    // ------------------------------------
+
     if (enabled.apiRequests) {
 
         tools.http_request = tool({
@@ -374,7 +390,7 @@ export function buildBotTools(ctx) {
                     "POST",
                     "PUT",
                     "PATCH",
-                    "DELETE"
+                    "DELETE",
                 ]).default("GET"),
 
                 url: z.string().describe("Target public HTTP or HTTPS URL."),
@@ -387,15 +403,18 @@ export function buildBotTools(ctx) {
                     .passthrough()
                     .optional(),
 
-                body: z.any().optional()
+                body: z.any().optional(),
             }),
 
             execute: (args) =>
-                executeHttpRequest(args, ctx)
+                executeHttpRequest(args, ctx),
         });
     }
 
+    // ------------------------------------
     // 4. Report Generation
+    // ------------------------------------
+
     if (enabled.reportGeneration) {
 
         tools.generate_report = tool({
@@ -406,7 +425,7 @@ export function buildBotTools(ctx) {
 
                 format: z.string().optional(),
 
-                content: z.string().describe("Full file content.")
+                content: z.string().describe("Full file content."),
             }),
 
             execute: async ({ filename, format, content }) => {
@@ -414,11 +433,14 @@ export function buildBotTools(ctx) {
                     { filename, format, content },
                     ctx
                 );
-            }
+            },
         });
     }
 
+    // ------------------------------------
     // 5. Image Generation
+    // ------------------------------------
+
     if (enabled.imageGeneration) {
 
         tools.generate_image = tool({
@@ -434,8 +456,8 @@ export function buildBotTools(ctx) {
                     "16:9",
                     "9:16",
                     "4:3",
-                    "3:4"
-                ]).optional()
+                    "3:4",
+                ]).optional(),
             }),
 
             execute: async ({ prompt, filename, aspectRatio }) => {
@@ -443,10 +465,13 @@ export function buildBotTools(ctx) {
                     { prompt, filename, aspectRatio },
                     ctx
                 );
-            }
+            },
         });
     }
 
-    // Return all enabled tools
+    // ------------------------------------
+    // Return All Enabled Tools
+    // ------------------------------------
+
     return tools;
 }

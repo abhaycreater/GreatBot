@@ -1,94 +1,131 @@
+
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { User } from "../models/user.models.js";
 
-// register a new user and return an auth token
+// Register a new user
 export async function signup(req, res) {
-  const { email, name, password } = req.body;
+    const { email, name, password } = req.body;
 
-  if (await User.exists({ email })) {
-    return res 
-      .status(409)
-      .json({ error: "An account with this email already exiest." });
-  }
+    if (!email || !name || !password) {
+        return res.status(400).json({
+            error: "Name, email and password are required"
+        });
+    }
 
-  if (!password) {
-    return res.status(401).json({ error: "Password is required" });
-  }
+    if (await User.exists({ email })) {
+        return res.status(409).json({
+            error: "An account with this email already exists."
+        });
+    }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 10);
 
-  const user = await User.create({ name, email, passwordHash });
+    const user = await User.create({
+        name,
+        email,
+        passwordHash
+    });
 
-  const token = jwt.sigh({ userId: user._id }, process.env.JWT_SECERET_KEY, {
-    expiresIn: "7d",
-  });
+    const token = jwt.sign(
+        { userId: user._id },
+        process.env.JWT_SECRET_KEY,
+        { expiresIn: "7d" }
+    );
 
-  res.cooki("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+    res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    });
 
-  res.json({
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      createdAt: user.createdAt,
-      token,
-    },
-  });
+    res.status(201).json({
+        user: {
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            createdAt: user.createdAt
+        }
+    });
 }
 
-// verify user credentials and return an auth token
+// Login user
 export async function login(req, res) {
-  const { email, password } = req.body;
-  const user = await User.findOne({ email });
+    const { email, password } = req.body;
 
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    return res.status(401).json({ error: "Invalied email or password" });
-  }
+    if (!email || !password) {
+        return res.status(400).json({
+            error: "Email and password are required"
+        });
+    }
 
-  const token = jwt.sigh({ userId: user._id }, process.env.JWT_SECERET_KEY, {
-    expiresIn: "7d",
-  });
+    const user = await User.findOne({ 
+        email: email.trim().toLowerCase() 
+    });
 
-  res.cooki("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+    console.log("Email received:", email);
+console.log("User found:", !!user);
 
-  res.json({
-    user: {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      createdAt: user.createdAt,
-      token,
-    },
-  });
+if (user) {
+    console.log("Password hash exists:", !!user.passwordHash);
+
+    const isMatch = await bcrypt.compare(
+        password,
+        user.passwordHash
+    );
+
+    console.log("Password matches:", isMatch);
 }
 
-// clear the auth cookie and log the user out
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+        return res.status(401).json({
+            error: "Invalid email or password"
+        });
+    }
+
+    const token = jwt.sign(
+        { userId: user._id },
+        process.env.JWT_SECRET_KEY,
+        { expiresIn: "7d" }
+    );
+
+    res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    res.json({
+        user: {
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            createdAt: user.createdAt
+        }
+    });
+}
+
+// Logout user
 export async function logout(_req, res) {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-  });
-  res.json({ ok: true });
+    res.clearCookie("token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/"
+    });
+
+    res.json({ ok: true });
 }
 
-// Return the currently logged-in user's profile
+// Get current user
 export async function me(req, res) {
-  const { _id: id, email, name, createdAt } = req.user;
+    const { _id: id, email, name, createdAt } = req.user;
 
-  res.json({ user: { id, name, email, createdAt } });
+    res.json({
+        user: { id, name, email, createdAt }
+    });
 }

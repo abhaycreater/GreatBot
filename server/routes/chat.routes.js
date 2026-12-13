@@ -1,13 +1,24 @@
+
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.middleware";
-import { clearBotChat, getOrCreateBotChat, sendChatMessage } from "../controller/chat.controller";
+import { requireAuth } from "../middleware/auth.middleware.js";
+
+import {
+    clearBotChat,
+    getOrCreateBotChat,
+    sendChatMessage
+} from "../controller/chat.controller.js";
 
 const chatRouter = Router();
 
 chatRouter.use(requireAuth);
 
-chatRouter.get("/:botId" , getOrCreateBotChat);
-chatRouter.get("/:botId/message" , sendChatMessage);
-chatRouter.get("/:botId" , clearBotChat);
+// Get or create chat history
+chatRouter.get("/:botId", getOrCreateBotChat);
+
+// Send a message
+chatRouter.post("/:botId/message", sendChatMessage);
+
+// Clear chat history
+chatRouter.delete("/:botId", clearBotChat);
 
 export default chatRouter;
